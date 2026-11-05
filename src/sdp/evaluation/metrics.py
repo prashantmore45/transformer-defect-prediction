@@ -44,8 +44,7 @@ def _validate(y: object, name: str, num_classes: int) -> np.ndarray:
         raise TypeError(f"{name} must contain integer class IDs, got dtype {arr.dtype}")
     if arr.min() < 0 or arr.max() >= num_classes:
         raise ValueError(
-            f"{name} values must be in [0, {num_classes}); "
-            f"found min={arr.min()}, max={arr.max()}"
+            f"{name} values must be in [0, {num_classes}); found min={arr.min()}, max={arr.max()}"
         )
     return arr
 
@@ -57,8 +56,7 @@ def _validate_pair(
     pred = _validate(y_pred, "y_pred", num_classes)
     if true.shape != pred.shape:
         raise ValueError(
-            "y_true and y_pred must have the same length, "
-            f"got {true.shape[0]} and {pred.shape[0]}"
+            f"y_true and y_pred must have the same length, got {true.shape[0]} and {pred.shape[0]}"
         )
     return true, pred
 
