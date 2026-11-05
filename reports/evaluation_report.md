@@ -420,7 +420,7 @@ Hypotheses (not tested):
 
 Not supported: that leakage alone explains the headline gap, or any exact split of the +0.088
 into causes.
-  
+
 
 ## 8. Limitations
 
@@ -529,7 +529,7 @@ scripts refuse to run if their output exists; delete it deliberately to regenera
 Environment: Windows laptop with an RTX 3050 (4 GB) for training and prediction; g++ 15.2.0 in
 WSL for the labels only; Python 3.12 with pinned requirements (the "CPU-only torch" comment in
 `requirements.txt` is out of date and is on the M10 housekeeping list). Tests:
-`python -m pytest -q` (557 passed at the end of M8.4; M8.5 and M8.6 added more).
+`python -m pytest -q` (585 passed at the end of M8).
 
 ### 9.4 Data handling
 

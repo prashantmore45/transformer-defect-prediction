@@ -54,7 +54,7 @@ Evaluated model: `runs/codebert-9class-v1/best.pt` (tag `v0.8-model`; its SHA-25
 - Work dates: predictions and headline metrics 2026-10-17, baselines 2026-10-18, slice
   analyses 2026-10-19, random-split model 2026-10-20, leakage comparison 2026-10-24,
   figures 2026-10-25.
-- The full test suite had 557 tests passing at the end of M8.4; M8.5 and M8.6 added more.
+- The full test suite had 585 tests passing at the end of M8.
 
 ## 4. Results (test split, 9,139 files from 1,251 problems)
 
