@@ -298,3 +298,253 @@ submissions, identified by problem and submission ID.
   the top two choices were LOGICAL and ERROR_FREE.
 - On reading, the labels agree with the code and compiler output in all fifteen cases (a spot
   check, not an audit).
+
+
+## 7. Random split versus problem split
+
+Reading guide for sections 7 to 9. A **finding** is measured and backed by a committed table. A
+**hypothesis** is a possible explanation that was not tested. An **estimate** is arithmetic on
+findings, with its assumption stated.
+
+**Why this comparison.** The M2 audit found that a naive submission-level random split would
+leave 979,741 resubmission chains straddling train and test; the problem-level split used for
+every result above leaves none. This section measures what that choice does to the reported
+score.
+
+**Setup.** A second model, R, was trained with exactly the M7 recipe (its config differs from
+`configs/train.yaml` only in run name and cache directory, and a test enforces this) on the
+submission-level random split of the same 46,594 files: train 28,208, validation 9,191, test
+9,195. R's best epoch was epoch 5 (validation macro-F1 0.4064), the last one allowed, and its
+checkpoint passed the same validation-reproduction check as the M7 model (difference 0.00000).
+The M7 model is called P below. Code: `scripts/build_random_split_cache.py`,
+`scripts/train_codebert.py --config configs/train_random_split.yaml`,
+`scripts/predict_random_split.py`, `scripts/compare_split_strategies.py`. Tables:
+`reports/m8/random_split/compare_*.csv`; training record: `reports/m8/random_split/training/`.
+The comparison script first checks that P's interval here equals the one in `test_overall.csv`.
+
+### 7.1 Headline: what each protocol would have reported
+
+Each model on its own test set (`compare_headline_*.csv`; figure
+`reports/figures/m8/m8_leakage_headline_vs_paired.png`). The two sets are different files, so
+they are bootstrapped independently; because they overlap by about a fifth of their files, the
+interval on the difference is conservative.
+
+| model | test files (problems) | accuracy | macro-F1 |
+|---|---|---|---|
+| R, random split | 9,195 (3,201) | 0.408 [0.398, 0.419] | 0.443 [0.422, 0.462] |
+| P, problem split | 9,139 (1,251) | 0.378 [0.368, 0.389] | 0.355 [0.332, 0.375] |
+| R minus P | | +0.031 [0.016, 0.046] | +0.088 [0.058, 0.117] |
+
+Per class, R minus P on their own test sets (`compare_headline_per_class.csv`): LINKER +0.293
+[0.152, 0.420], SIGFPE +0.132 [0.001, 0.254], SIGSEGV +0.127 [0.067, 0.187], SYNTAX +0.080
+[0.039, 0.120], ERROR_FREE +0.061 [0.037, 0.086]; SEMANTIC, SIGABRT and NZEC are not
+distinguishable from zero; LOGICAL is -0.047 [-0.070, -0.024]. *Estimate:* macro-F1 weights every
+class equally, so LINKER alone accounts for about 0.293 / 9 = 0.033 of the 0.088.
+
+### 7.2 Paired contrast on the files in both test sets
+
+1,739 files from 895 problems are in both test sets. Neither model trained on these exact
+files, but R trained on files from the same problems and P did not (`compare_paired_*.csv`).
+
+| model | accuracy | macro-F1 |
+|---|---|---|
+| R | 0.392 [0.370, 0.417] | 0.391 [0.342, 0.437] |
+| P | 0.378 [0.356, 0.400] | 0.371 [0.322, 0.418] |
+| R minus P (shared draws) | +0.014 [-0.009, 0.038] | +0.020 [-0.012, 0.052] |
+
+Per class (R minus P): ERROR_FREE +0.051 [0.009, 0.092], SYNTAX +0.058 [0.009, 0.108] and
+SIGSEGV +0.080 [0.001, 0.159] exclude zero; LOGICAL is -0.063 [-0.103, -0.022]; LINKER (13
+files) and NZEC (14) have too few files to interpret.
+
+**Finding:** on identical files R's advantage is not distinguishable from zero, and the upper end
+of the paired macro-F1 interval (0.052) is below the lower end of the headline interval (0.058).
+
+### 7.3 Where the leakage is: tiers of R's test files
+
+98.6% of R's test files have a file from the same problem in R's training set, 13.1% have one
+from the same problem and the same author, and 1.6% have an exact content twin (same normalised
+SHA-256). P's test set has 0.0% on all three. R's test files were split into disjoint tiers
+(`compare_tier_shares.csv`, `compare_tiers_*.csv`; figure `m8_leakage_tiers.png`):
+
+| tier | files (share) | R accuracy |
+|---|---|---|
+| exact content twin | 148 (1.6%) | 0.703 [0.622, 0.780] |
+| same problem, same author | 1,074 (11.7%) | 0.429 [0.399, 0.460] |
+| same problem, other author | 7,849 (85.4%) | 0.399 [0.388, 0.409] |
+| problem not in R's train | 124 (1.3%) | 0.508 [0.421, 0.593] |
+
+- **Finding:** exact twins minus the ordinary tier: accuracy +0.304 [0.224, 0.381].
+- **Finding:** same-author minus other-author tier: accuracy +0.031 [-0.001, 0.064],
+  macro-recall +0.089 [0.039, 0.137] (8 classes). The gain is in the runtime classes: SIGSEGV
+  +0.290 [0.178, 0.410] (86 files), SIGFPE +0.316 [0.067, 0.509] (30), and LOGICAL +0.104
+  [0.037, 0.170] (219).
+- **Finding:** LINKER recall is 0.88 on the 17 exact twins and 0.14 on the 49 files of the
+  ordinary tier. The twin figure rests on fewer than 20 files.
+- **Finding:** the ordinary tier (85% of files) scores 0.399 [0.388, 0.409], close to P's 0.378
+  [0.368, 0.389].
+- **Estimate:** the two near-duplicate tiers add about 0.016 x (0.703 - 0.399) + 0.117 x
+  (0.429 - 0.399) = +0.008 to R's overall accuracy, about a quarter of the +0.031 accuracy gap.
+- *Not interpreted:* the "problem not in R's train" tier scores higher (0.508), the opposite of
+  what leakage predicts. It holds only 124 files, and rare problems with few submissions may
+  differ from the rest in other ways.
+
+### 7.4 Difficulty control
+
+R's own accuracy on the 1,739 shared files is 0.392 [0.368, 0.416] and on the other 7,456 files
+of its test set 0.412 [0.401, 0.424] (`compare_difficulty_*.csv`). Shared minus rest: accuracy
+-0.020 [-0.048, 0.007]; macro-recall over the seven classes with at least 20 shared files -0.046
+[-0.091, -0.002]; SIGSEGV recall -0.126 [-0.252, -0.001]. Both subsets have the same leakage
+structure for R, so a difference reflects the files, not leakage. **Finding (weak):** the files
+of P's test problems look harder than average for R; the accuracy interval includes zero and the
+macro-recall interval only just excludes it.
+
+### 7.5 What can and cannot be concluded
+
+Findings:
+1. A random split reports a higher score: macro-F1 +0.088 [0.058, 0.117], accuracy +0.031
+   [0.016, 0.046].
+2. On identical files R's advantage is not distinguishable from zero (+0.020 [-0.012, 0.052]),
+   so the headline gap cannot be attributed to leakage on those files alone.
+3. Leakage is measurable in near-duplicate files: exact twins score 0.703, and same-author
+   files gain in the runtime classes.
+4. Ordinary same-problem files from other authors (85% of R's test) show no large uplift.
+
+Hypotheses (not tested):
+- H1: the files of P's test problems are harder than average (weak support in 7.4).
+- H2: run-to-run variation, which one run per model cannot measure, contributes to the
+  headline gap.
+- H3: memorised near-duplicates drive much of R's LINKER gain.
+- H4: same-author resubmissions repeat the same bug, which would explain the same-author gain in
+  SIGSEGV and SIGFPE.
+- H5: R was still improving at its last epoch, so its advantage may be understated.
+
+Not supported: that leakage alone explains the headline gap, or any exact split of the +0.088
+into causes.
+  
+
+## 8. Limitations
+
+**8.1 Evidence**
+- *Finding:* one training run per model (seed 42). Intervals cover test-set sampling only, so
+  run-to-run variance is not measured and small differences between models, including R versus
+  P, cannot be separated from it.
+- *Finding:* the rare classes are thin: LINKER 54, NZEC 66 and SIGFPE 110 test files. LINKER F1
+  has an interval of [0.000, 0.167]. Overlapping per-class intervals (SYNTAX with SEMANTIC,
+  SIGSEGV with SIGFPE) support no ranking.
+- *Finding:* no correction for multiple comparisons across the nine per-class intervals or the
+  slices. Marginal results (SEMANTIC +0.025 [0.005, 0.044] over TF-IDF; seen-minus-unseen
+  accuracy -0.023 [-0.045, -0.000]) should not be relied on.
+- *Finding:* the percentile bootstrap is overconfident for slices with very few files. Such rows
+  are marked LOW n and are not interpreted.
+- *Finding:* results come from one problem-level split. They depend on which problems fell in
+  the test set (7.4 hints that P's test problems are harder than average; hypothesis).
+- *Finding:* the TF-IDF baseline was tuned only on C, and other bag-of-words designs may score
+  higher; its balanced class weights are a stronger rebalancing than CodeBERT's, which makes
+  CodeBERT's lead conservative. The length-only baseline is a one-feature tree: it rules out
+  length as the explanation, not every possible shortcut.
+
+**8.2 Data and labels**
+- *Finding:* labels are outcomes of one toolchain (g++ 15.2.0 on Linux via WSL, -O0) and, for
+  runtime classes, of the sample input. Only 17.4% of runtime-error files reproduced a crash, and
+  2,395 files whose abort came from the toolchain's hardened library were excluded.
+- *Finding:* verdict-based labels carry irreducible noise. The model separates ERROR_FREE from
+  LOGICAL only 55.2% of the time. *Hypothesis:* whether a program solves its problem cannot be
+  fully read from its source, so these two classes overlap heavily.
+- *Finding:* one language (C++) and one judge environment; generalisation to others was not
+  tested. The class imbalance is large (41:1 SEMANTIC to LINKER in the dataset, 214 LINKER
+  training files).
+
+**8.3 Model and input**
+- *Finding:* a head-only 512-token window; 55.3% of test files are truncated. Compile errors
+  beyond the window are almost never found (SYNTAX recall 0.02, SEMANTIC 0.15). *Estimate:* up
+  to about +2.5 points of accuracy if those files were recognised as well as visible ones.
+- *Finding:* truncation is not the whole story: when the error is visible and the file fits,
+  only 57.1% of these files are predicted under the right parent. *Hypothesis:* a pretrained
+  encoder may be insensitive to one-token syntax errors such as a missing semicolon.
+- *Finding:* in the examples, LINKER needs whole-file reasoning (a missing `main`, definitions
+  beyond the window, a 3.2 GB array), which the window and 214 training files do not support.
+- *Finding:* scores are overconfident in every confidence quintile. *Hypothesis:* class-weighted
+  training contributes.
+- *Finding:* in the five sampled NZEC hits the cause is a non-zero exit from `main`, visible in
+  the code. *Hypothesis:* this explains NZEC's lead over TF-IDF; it was not tested at scale.
+- *Finding:* the model predicts compiler outcomes from text alone. For compile-error classes a
+  compiler is exact; the aim of this work is prediction without running a toolchain.
+
+## 9. Decisions, future work and reproducibility
+
+### 9.1 Decisions
+
+- **D1. No hierarchical classification head (final).** The plan's condition for building one was
+  confusion concentrated within a parent class. It is not met: only 0.072 [0.066, 0.080] of
+  errors stay inside the correct parent, against 0.158 [0.155, 0.162] expected if errors ignored
+  the hierarchy, and parent accuracy is 0.423 [0.412, 0.434] (`test_parent_stats.csv`). The
+  bottleneck is parent-level: the examples suggest evidence the model never sees, not confusion
+  between siblings. The reference value is rough (real errors favour frequent classes), but the
+  gap is large.
+- **D2. Head-only truncation is kept for the delivered system.** Its cost is measured (6.3, 8.3)
+  and documented. A head-plus-tail or chunked input is future work: it needs a retraining run
+  (about 1 h 45 min on the local GPU per run, from M7 and M8.5).
+- **D3. The M7 checkpoint (tag `v0.8-model`) goes to M9 unchanged.** Nothing was tuned or
+  retrained after the test numbers were seen. The one revision during M8 (the TF-IDF baseline's
+  search grid and iteration limit) used validation diagnostics only and is recorded in
+  `reports/m8/m8_3_revision_note.md`.
+- **D4. Recommendation for M9:** show the model's confidence as a "model score", not a
+  probability (6.2), and warn when the input exceeds 512 tokens that code beyond the limit is
+  not examined (6.3).
+
+### 9.2 Future work, in order of evidence
+
+1. Input that covers the end of a file as well as the start (6.3; the missing-final-brace
+   example).
+2. Repeat the main comparisons over several seeds (8.1); each extra run costs about 1 h 45 min.
+3. Calibrate the scores, for example temperature scaling fitted on validation (6.2).
+4. More LINKER data or whole-file features (6.6, 8.3); this is speculative until tried.
+5. A model comparison with GraphCodeBERT or UniXcoder (the plan's optional extension).
+
+### 9.3 Reproducibility
+
+Principles followed: the test predictions were written once and never overwritten; every dump
+is checked against the manifest and hash-verified; each script has a reproduction or
+consistency gate; no model or configuration was changed after test numbers were seen; every
+result table has a provenance file with input hashes. Checkpoints are not committed (`runs/` is
+git-ignored); their SHA-256 values are recorded in the provenance files
+(`reports/m8/m8_1_provenance.json`, `reports/m8/random_split/provenance.json`). Prediction
+scripts refuse to run if their output exists; delete it deliberately to regenerate.
+
+| step | command | main outputs |
+|---|---|---|
+| test and validation predictions | `python scripts/predict_split.py --best-sha256 <best.pt hash>` | `reports/m8/val_predictions.parquet`, `reports/m8/test_predictions.parquet` |
+| headline metrics, matrices | `python scripts/evaluate_test.py` | `reports/m8/test_overall.csv` and the other `test_*.csv`, `test_*.png` |
+| baselines | `python scripts/predict_baselines.py` | `reports/m8/baseline_*_val.parquet`, `reports/m8/baseline_*_test.parquet` |
+| model against baselines | `python scripts/compare_baselines.py` | `reports/m8/compare_*.csv` |
+| first-error visibility | `python scripts/visibility_per_file.py` | `reports/m8/visibility_per_file.csv` |
+| slices | `python scripts/analyze_slices.py` | `reports/m8/slices/*.csv` |
+| random-split cache | `python scripts/build_random_split_cache.py` | `data/processed/tokenized_9class_random/` |
+| random-split training | `python scripts/train_codebert.py --config configs/train_random_split.yaml` | `runs/codebert-9class-random-split-v1/` |
+| random-split predictions | `python scripts/predict_random_split.py --best-sha256 <hash>` | `reports/m8/random_split/val_predictions.parquet`, `reports/m8/random_split/test_predictions.parquet` |
+| leakage comparison | `python scripts/compare_split_strategies.py` | `reports/m8/random_split/compare_*.csv` |
+| figures | `python scripts/make_m8_figures.py` | `reports/figures/m8/*.png` |
+| examples | `python scripts/export_examples.py` | `reports/m8_examples/examples.md` (not committed) |
+
+Environment: Windows laptop with an RTX 3050 (4 GB) for training and prediction; g++ 15.2.0 in
+WSL for the labels only; Python 3.12 with pinned requirements (the "CPU-only torch" comment in
+`requirements.txt` is out of date and is on the M10 housekeeping list). Tests:
+`python -m pytest -q` (557 passed at the end of M8.4; M8.5 and M8.6 added more).
+
+### 9.4 Data handling
+
+`reports/m8_examples/` is git-ignored because it contains source excerpts from CodeNet
+submissions; the license terms for redistributing code snippets are to be confirmed before
+publication. This report quotes only short fragments, identified by problem and submission ID.
+
+## 10. Conclusion
+
+On a leakage-safe split, the fine-tuned CodeBERT classifier reaches macro-F1 0.355 [0.332, 0.375]
+over nine defect classes: well above chance (0.113) and above the best baseline tested, a TF-IDF
+model at 0.264, with the advantage concentrated in shorter files and the runtime classes. Its
+main weaknesses are measured: compile errors beyond the 512-token window are almost never found,
+ERROR_FREE and LOGICAL are close to indistinguishable, LINKER performance is very weak, and the
+scores are overconfident. A random split would have reported 0.443; on files seen by both
+protocols the difference is small and not distinguishable from zero, and leakage is visible in
+near-duplicate files. The M7 model goes to M9 unchanged, and the evidence-based next improvement
+is an input window that also covers the end of a file.
