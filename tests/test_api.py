@@ -46,3 +46,11 @@ def test_empty_code_rejected(client):
 
 def test_missing_field_rejected(client):
     assert client.post("/predict", json={}).status_code == 422
+
+
+def test_whitespace_only_code_rejected(client):
+    assert client.post("/predict", json={"code": "   \n\t "}).status_code == 422
+
+
+def test_oversized_code_rejected(client):
+    assert client.post("/predict", json={"code": "x" * 50_001}).status_code == 422

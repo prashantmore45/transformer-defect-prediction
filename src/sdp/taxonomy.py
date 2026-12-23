@@ -1,31 +1,17 @@
-"""Defect class taxonomy — the single source of truth for label definitions.
+"""App-facing view of the defect taxonomy.
 
-Every component (model, API, frontend, evaluation) imports class names from
-here. Defining them in one place prevents the classic bug where the model's
-label order silently disagrees with the API's, producing confidently wrong
-class names.
+The single source of truth is `sdp.data.taxonomy` (nine leaf classes, frozen IDs).
+This module re-exports it so the API, the placeholder predictor and the tests use
+exactly the class names and order the trained model uses. Until Milestone 9 this
+file held a provisional six-class list from the project skeleton; do not define
+class names here.
 """
 
-from enum import Enum
+from sdp.data.taxonomy import LEAF_ORDER, NUM_LEAVES, DefectClass
 
+#: Class names in model-output order (list index == class ID).
+CLASS_NAMES: list[str] = [c.value for c in LEAF_ORDER]
 
-class DefectClass(str, Enum):
-    """Defect categories derived from Project CodeNet judge verdicts.
+NUM_CLASSES: int = NUM_LEAVES
 
-    Provisional — the final taxonomy is a Milestone 1/4 research output.
-    Inheriting from `str` makes members JSON-serialisable directly.
-    """
-
-    CLEAN = "clean"
-    COMPILATION_ERROR = "compilation_error"
-    RUNTIME_ERROR = "runtime_error"
-    TIME_LIMIT_EXCEEDED = "time_limit_exceeded"
-    MEMORY_LIMIT_EXCEEDED = "memory_limit_exceeded"
-    WRONG_ANSWER = "wrong_answer"
-
-
-#: Canonical ordering. Index position == model output index. Never reorder
-#: without retraining — doing so silently remaps every prediction.
-CLASS_NAMES: list[str] = [c.value for c in DefectClass]
-
-NUM_CLASSES: int = len(CLASS_NAMES)
+__all__ = ["CLASS_NAMES", "NUM_CLASSES", "DefectClass"]
