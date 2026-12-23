@@ -9,8 +9,13 @@ api:
   port: 8000
 
 predictor:
-  type: "dummy"      # one of: dummy | codebert
-  seed: 42
+  type: "dummy"      # one of: dummy | codebert  (flipped to codebert in M9.3, after M9.2 parity)
+  seed: 42           # dummy only
+  # --- codebert only ---
+  name: "codebert-9class-v1"
+  checkpoint_path: "runs/codebert-9class-v1/best.pt"   # relative to the repo root; git-ignored
+  expected_sha256: "A8EB6254C41536B99D32C3E921F1BAB53F3D07A183B6A58A916C7AF719AAFDDD"
+  device: "auto"     # auto | cuda | cpu
 
 cors:
   allow_origins:
