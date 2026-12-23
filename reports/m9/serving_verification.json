@@ -1,0 +1,45 @@
+{
+  "checkpoint_sha256_verified": "a8eb6254c41536b99d32c3e921f1bab53f3d07a183b6a58a916c7af719aafddd",
+  "torch": "2.5.1+cu124",
+  "gpu": "NVIDIA GeForce RTX 3050 A Laptop GPU",
+  "primary_device": "cuda (bf16)",
+  "sample_size": 829,
+  "per_class": 100,
+  "seed": 42,
+  "token_parity": {
+    "clean_files": 829,
+    "clean_matched": 829,
+    "other_files_utf8_lf_excluded": 0,
+    "other_matched": 0,
+    "mismatched_submission_ids": []
+  },
+  "agreement_with_m8_dump": {
+    "overall": 0.9963811821471653,
+    "files_with_matching_tokens": 0.9963811821471653,
+    "max_abs_logit_diff": {
+      "median": 0.015625,
+      "p95": 0.03125,
+      "max": 0.140625
+    }
+  },
+  "latency_ms_primary": {
+    "median": 14.053599999897415,
+    "p95": 16.793499999766933,
+    "max": 27.774499998486135
+  },
+  "cpu_vs_primary": {
+    "files": 180,
+    "argmax_agreement_with_primary": 0.9944444444444445,
+    "cpu_agreement_with_dump": 0.9888888888888889,
+    "logit_diff_vs_primary": {
+      "median": 0.014411449432373047,
+      "p95": 0.03215396329760543,
+      "max": 0.05841469764709473
+    },
+    "latency_ms": {
+      "median": 248.8907000006293,
+      "p95": 263.8013250003496,
+      "max": 282.5745000009192
+    }
+  }
+}
