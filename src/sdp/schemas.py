@@ -81,3 +81,11 @@ class HealthResponse(BaseModel):
     status: str
     model_name: str
     num_classes: int
+    is_placeholder: bool = Field(
+        ..., description="True when the loaded predictor returns random output."
+    )
+    device: str | None = Field(None, description="Device the model runs on, e.g. 'cuda'.")
+    precision: str | None = Field(None, description="'bf16' or 'fp32'.")
+    checkpoint_sha256: str | None = Field(
+        None, description="SHA-256 of the verified model checkpoint."
+    )

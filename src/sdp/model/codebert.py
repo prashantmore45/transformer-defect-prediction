@@ -92,6 +92,7 @@ class CodeBERTPredictor:
         self._max_length = max_length
         # One forward pass at a time: simple and safe for a single-user demo.
         self._lock = threading.Lock()
+        self.checkpoint_sha256: str | None = None  # set by from_checkpoint after verification
 
     @classmethod
     def from_checkpoint(
@@ -113,6 +114,7 @@ class CodeBERTPredictor:
 
         tokenizer = AutoTokenizer.from_pretrained(meta["model_name"], local_files_only=True)
         predictor = cls(model, tokenizer, meta["label_names"], resolved_device, dtype, name=name)
+        predictor.checkpoint_sha256 = expected_sha256.lower()
         predictor.logits(WARMUP_SNIPPET)  # first CUDA call is slow; pay for it at start-up
         logger.info(
             "CodeBERT predictor ready: device=%s precision=%s",

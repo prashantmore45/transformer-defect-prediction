@@ -9,7 +9,7 @@ api:
   port: 8000
 
 predictor:
-  type: "dummy"      # one of: dummy | codebert  (flipped to codebert in M9.3, after M9.2 parity)
+  type: "codebert"   # one of: dummy | codebert
   seed: 42           # dummy only
   # --- codebert only ---
   name: "codebert-9class-v1"

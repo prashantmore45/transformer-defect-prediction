@@ -54,3 +54,28 @@ def test_whitespace_only_code_rejected(client):
 
 def test_oversized_code_rejected(client):
     assert client.post("/predict", json={"code": "x" * 50_001}).status_code == 422
+
+
+class BrokenPredictor(DummyPredictor):
+    def predict(self, code):
+        raise RuntimeError("boom")
+
+
+def test_health_reports_placeholder_and_optional_details(client):
+    body = client.get("/health").json()
+    assert body["is_placeholder"] is True
+    assert body["device"] is None
+    assert body["checkpoint_sha256"] is None
+
+
+def test_predict_dummy_has_no_truncation_info(client):
+    body = client.post("/predict", json={"code": "int main() {}"}).json()
+    assert body["truncated"] is False
+    assert body["tokens_total"] is None
+
+
+def test_predict_failure_returns_500_without_internals(client):
+    app.dependency_overrides[get_predictor] = lambda: BrokenPredictor(seed=0)
+    response = client.post("/predict", json={"code": "int main() {}"})
+    assert response.status_code == 500
+    assert "boom" not in response.text
