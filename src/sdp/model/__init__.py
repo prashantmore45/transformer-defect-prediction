@@ -31,6 +31,10 @@ def build_predictor(config: dict[str, Any]) -> Predictor:
         if not checkpoint.is_absolute():
             checkpoint = PROJECT_ROOT / checkpoint
         # Imported here so dummy mode and the test suite never load torch/transformers.
+        # Windows: pandas (pyarrow) must be imported before torch, or pyarrow prints an
+        # access-violation traceback. Importing it here keeps that order in the server.
+        import pandas  # noqa: F401
+
         from sdp.model.codebert import CodeBERTPredictor
 
         return CodeBERTPredictor.from_checkpoint(
