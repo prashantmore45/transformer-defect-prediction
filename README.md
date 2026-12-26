@@ -79,6 +79,7 @@ source .venv/bin/activate
 pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu    # CPU only
 pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu124  # NVIDIA GPU (CUDA 12.4)
 pip install -e .
+```
 
 ## Run the app
 
